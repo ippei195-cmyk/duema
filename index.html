@@ -11676,4 +11676,36 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   window.DMAI_XGEAR = {cross, addSeals, unsealOne, duelist, pandora};
 })();
 </script>
+<script id="brkfu">
+/* 表向きのシールドのブレイク（2026-11-29）
+   1) AIは表向きのシールド（ハッスル・キャッスルなどの城、ギャラクシールド、表向きで置いたシールド）を先にブレイクする。
+      人が操作しない側（簡易AI・学習AI・自己対戦）がプレイヤーを攻撃し、ブレイクするシールドの指定が無い時だけ。
+      城を先に、次にほかの表向きのシールド。残りは今までどおりランダム。人のブレイク選択は変えない。
+   2) ブレイクされて墓地へ行く表向きのシールドは城だけ。ギャラクシールド・シールド・ゴーなどは
+      ふつうのシールドと同じく手札へ（S・トリガーも使える）。 */
+(() => {
+  const orig = window.resolveAttack; if (typeof orig !== 'function') { console.warn('brkfu: missing resolveAttack'); return; }
+  const isFace = c => c && (c.faceUp || (c.m && c.m.fu));
+  const isCastle = c => { const s = DB[c.cid] && DB[c.cid].sides && DB[c.cid].sides[c.side || 0]; return !!(c.faceUp && s && (s.type === 'G城' || s.type === '城')); };
+  window.DMAI_FACEUP_FIRST = q => zoneArr(q, 'shield').map(C).filter(isFace)
+    .sort((a, b) => isCastle(b) - isCastle(a)).map(c => c.uid);
+  window.resolveAttack = async function (pr) {
+    const tmp = [];
+    try {
+      const A = pr && C(pr.attUid);
+      if (A && A.zone === 'battle' && pr.target === 'player') {
+        const q = other(A.owner);
+        if (!(pr.shieldsPick && pr.shieldsPick.length) && !humanControls(A.owner)) {
+          const fu = window.DMAI_FACEUP_FIRST(q);
+          if (fu.length) pr = { ...pr, shieldsPick: fu };
+        }
+        // 城以外の表向きのシールドは、この攻撃の間だけ「表向きで置いたシールド」（m.fu）として扱う→ブレイクで手札へ
+        for (const c of zoneArr(q, 'shield').map(C)) if (c && c.faceUp && !isCastle(c)) { c.faceUp = false; c.m.fu = true; tmp.push(c.uid); }
+      }
+    } catch (e) { console.error(e); }
+    try { return await orig.call(this, pr); }
+    finally { for (const u of tmp) { const c = C(u); if (c && c.zone === 'shield') { c.faceUp = true; delete c.m.fu; } } }
+  };
+})();
+</script>
 </body></html>
