@@ -62,6 +62,8 @@ pub fn build(inp: &[i32]) -> Option<(Built, u32, u64)> {
                 match z {
                     0 => q.hand.push(card),
                     1 => q.mana.push(Mana { card, tapped: fl & 1 != 0, facedown: false }),
+                    // タマシード（クリーチャーでない）はタマシードの場所へ。上に進化クリーチャーが乗っている時はクリーチャーの下にある
+                    2 if def(card.c).main.kind == Kind::Tama && under.is_empty() => g.ps[p].tama.push(card),
                     2 => {
                         let mut c = g.new_cre(card);
                         c.tapped = fl & 1 != 0;
@@ -114,6 +116,8 @@ pub fn decide(inp: &[i32], net: Option<&Net>) -> Vec<i32> {
         match d.opts[i] {
             Opt::Charge(u) => return vec![1, t(u), 0, 0, -1, v, -1],
             Opt::Play { uid, side, how } => {
+                // 創世竜のマナからの実行（how=7）は対戦卓の操作にないので、今までの簡易AIに任せる
+                if how == 7 { return none; }
                 let c = g.ps[0].hand.iter().chain(g.ps[0].grave.iter()).find(|c| c.uid == uid).map(|c| c.c);
                 let cost = c.map(|c| crate::effects::play_cost(&g, 0, c, side, how).0 as i32).unwrap_or(-1);
                 return vec![2, t(uid), side as i32, how as i32, -1, v, if how == 2 { 0 } else { cost }];

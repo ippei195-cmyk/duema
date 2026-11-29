@@ -1,7 +1,8 @@
 /* ---------- 学習AI（AlphaZero式、2026-11-25） ---------- */
 // 自己対戦で学習したAI（alphazero ブランチの Rust エンジンを WebAssembly にしたもの）が、相手の手番の
 // 「チャージ・カードを使う・攻撃・ターン終了」を1つずつ決める。効果の中の選択（どれを選ぶか等）は今までの簡易AIのまま。
-//   ・両方のデッキが学習した3デッキ（リースバイク・ハッスル・キャッスル・ジョーカーズ）のカードだけでできている時に使う。
+//   ・両方のデッキがエンジンにあるカード（学習用5デッキ＋DMラボ環境デッキ、120種類）だけでできている時に使う。
+//     ただし相手（AI）が自己学習から外したデッキ（創世竜・ゴルギー・ゴルギー環境版・ギリガザミ）のカードを持つ時は今までの簡易AI。
 //     ほかのデッキの時・Claude/手動/オンライン対戦・自己対戦の時は今までどおり。
 //   ・あなたの手札・山札・裏向きシールドは覗き見しない（先読みのたびに混ぜて配り直す）。
 //   ・重みは alphazero/net.bin（無ければ重みなしの先読みで動く）。保存済みデッキ・記録には触らない。
@@ -9,6 +10,7 @@
 (() => {
   const wrap = (name, f) => { const orig = window[name]; if (typeof orig !== 'function') { console.warn('dmaz patch: missing ' + name); return; } window[name] = f(orig); };
   const CARDS = __CARDS__;
+  const EXCL = new Set(__EXCL__); // AI 側がこのカードを持っていたら学習AIを使わない（自己学習から外したデッキだけのカード）
   const WASM_B64 = "__WASM__";
   const NET_B64 = "__NET__";
   const NET_INFO = __NETINFO__; // 重みを埋め込んだ版（スマホ版など、別ファイルを読めない所）。空なら netUrl から読む
@@ -58,6 +60,7 @@
     for (const p of ['op', 'me']) {
       for (const z of ZONES) {
         let arr = (S.players[p][z] || []).slice();
+        if (p === 'op' && EXCL.size && arr.some(u => S.cards[u] && EXCL.has(idx(S.cards[u].cid)))) return null;
         if (z === 'deck') arr.reverse(); // エンジンは末尾が山札の上
         out.push(arr.length);
         for (const u of arr) {
@@ -159,7 +162,7 @@
       const box = document.querySelector('#tools'); if (!box || box.querySelector('[data-dmaz]')) return r;
       const b = document.createElement('button'); b.dataset.dmaz = '1'; b.className = 'mini';
       b.textContent = '学習AI：' + (on ? 'ON' : 'OFF');
-      b.title = '自己対戦で学習したAIが相手の手番を考えます（リースバイク・ハッスル・キャッスル・ジョーカーズのデッキ同士の時だけ）';
+      b.title = '自己対戦で学習したAIが相手の手番を考えます（学習用デッキとDMラボ環境デッキの時。創世竜・ゴルギー・ギリガザミは除く）';
       b.onclick = () => { window.DMAZ.set(!on); renderTools(); };
       box.appendChild(b);
     } catch (e) {}

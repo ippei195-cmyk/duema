@@ -2,6 +2,7 @@
 python build_patch.py <dmengine.wasm> <cards.json> <index.html>（上書き） [net.bin net.json]
 net.bin を渡すと重みもページに埋め込む（スマホ版など、別ファイルを読めない所用）
 --pc：相手が「ローカルAI（学習モデル）」の時も学習AIにする（PCの対戦卓用）
+--excl=47,48,…：AI 側がこのカード番号を持つ時は学習AIを使わない
 --js-only：<script> を入れずに、JS だけを第3引数のファイルに書き出す（patches.js の末尾に足す用）"""
 import base64, json, sys, re
 args = [a for a in sys.argv[1:] if not a.startswith('--')]
@@ -18,6 +19,8 @@ if len(sys.argv) > 5:
 else:
     js = js.replace('__NET__', '').replace('__NETINFO__', 'null')
 js = js.replace('__MODES__', json.dumps(modes))
+excl = next((o.split('=', 1)[1] for o in opts if o.startswith('--excl=')), '')
+js = js.replace('__EXCL__', json.dumps([int(x) for x in excl.split(',') if x.strip()]))
 if '--js-only' in opts:  # PC版：patches.js の末尾に足す JS だけを書き出す
     open(html, 'w', encoding='utf-8').write(js)
     print('ok js', len(js))
